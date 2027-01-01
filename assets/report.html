@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FileAtlas report</title>
+<style>
+:root{font:15px/1.5 system-ui,sans-serif;color:#24313c;background:#f2f4f6}*{box-sizing:border-box}main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}h1,h2,p{margin:0}h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.06em}h2{font-size:23px;letter-spacing:-.04em}.eyebrow{font-size:11px;letter-spacing:.15em;font-weight:750;color:#356b87}.panel{background:white;border:1px solid #dce2e7;border-radius:20px;padding:20px;margin-top:16px}.muted{color:#64717a;font-size:13px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}button,input{font:inherit}button{border:0;border-radius:9px;padding:8px 12px;background:#dcebf3;color:#234c63;cursor:pointer}input{border:1px solid #dce2e7;border-radius:10px;padding:9px 12px;max-width:100%}#map{display:flex;gap:3px;height:120px;margin:15px 0;overflow:hidden;border-radius:10px}#map button{min-width:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:white;border-radius:4px;padding:3px;font-size:12px;text-align:left}.line{display:grid;grid-template-columns:minmax(0,1fr) 100px;align-items:center;gap:12px;border-top:1px solid #e5e9ec;padding:10px 0}.name{overflow-wrap:anywhere;text-align:left}.bar{height:5px;border-radius:5px;background:#e6edf2;margin-top:5px}.bar i{display:block;height:100%;background:#4286a8;border-radius:5px}.line button{justify-self:start;background:transparent;padding:0;color:#265d78}.crumbs{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}.crumbs button{padding:5px 8px}button:focus-visible,input:focus-visible{outline:3px solid #4286a8;outline-offset:2px}
+</style></head>
+<body><main><p class="eyebrow">FOLDER SIZE REPORT</p><h1>FileAtlas</h1><p class="muted" id="summary"></p>
+<section class="panel"><div class="head"><h2>Size overview</h2><button id="root">Root folder</button></div><div class="crumbs" id="crumbs"></div><div id="map" aria-label="Relative size of items"></div><p class="muted">Select a folder to explore its contents.</p></section>
+<section class="panel"><div class="head"><h2>Items</h2><input id="filter" type="search" placeholder="Filter names" aria-label="Filter items"></div><div id="items"></div></section>
+</main><script>
+const [nodes,skipped]=/*REPORT_DATA*/;
+const byPath=new Map(nodes.map(n=>[n.path,n]));let current='';
+const $=id=>document.getElementById(id);
+function size(n){if(n<1024)return n+' B';const u=['KiB','MiB','GiB','TiB'];let x=n/1024,i=0;while(x>=1024&&i<u.length-1){x/=1024;i++;}return x.toFixed(1)+' '+u[i];}
+function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;}
+function render(){
+ const root=byPath.get(current);const children=nodes.filter(n=>n.parent===current).sort((a,b)=>b.bytes-a.bytes||a.name.localeCompare(b.name));
+ $('summary').textContent=size(byPath.get('').bytes)+' total · '+skipped+' skipped items';
+ const chain=[];let n=root;while(n){chain.unshift(n);n=n.parent===null?null:byPath.get(n.parent);}
+ $('crumbs').replaceChildren(...chain.map(n=>button(n.name,()=>{current=n.path;render();})));
+ const colors=['#286b89','#477ca1','#538ba3','#376f79','#637ca0','#557b70'];
+ $('map').replaceChildren(...children.filter(n=>n.bytes>0).map((n,i)=>{
+   const b=button(n.name+' · '+size(n.bytes),()=>{if(n.directory){current=n.path;render();}});
+   b.style.flex=String(n.bytes);b.style.background=colors[i%colors.length];b.title=n.name+' · '+size(n.bytes);b.disabled=!n.directory;return b;
+ }));
+ const q=$('filter').value.toLowerCase();
+ $('items').replaceChildren(...children.filter(n=>n.name.toLowerCase().includes(q)).map(n=>{
+   const row=document.createElement('div');row.className='line';const left=document.createElement('div');left.className='name';
+   const label=n.directory?button('▸ '+n.name,()=>{current=n.path;render();}):document.createElement('span');
+   if(!n.directory)label.textContent=n.name;
+   const bar=document.createElement('div');bar.className='bar';const fill=document.createElement('i');fill.style.width=(root.bytes?100*n.bytes/root.bytes:0)+'%';bar.append(fill);left.append(label,bar);
+   const right=document.createElement('span');right.className='muted';right.textContent=size(n.bytes);row.append(left,right);return row;
+ }));
+}
+$('root').onclick=()=>{current='';render();};$('filter').oninput=render;render();
+</script></body></html>
